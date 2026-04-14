@@ -1,0 +1,70 @@
+type Query {
+  users:                        [User!]!
+  user(id: ID!):                User
+  posts:                        [Post!]!
+  post(id: ID!):                Post
+  comments:                     [Comment!]!
+  commentsByPost(postId: ID!):  [Comment!]!
+}
+
+type Mutation {
+  createUser(input: CreateUserInput!):          User!
+  updateUser(id: ID!, input: UpdateUserInput!): User!
+  deleteUser(id: ID!):                          Boolean!
+
+  createPost(input: CreatePostInput!):          Post!
+  updatePost(id: ID!, input: UpdatePostInput!): Post!
+  deletePost(id: ID!):                          Boolean!
+
+  createComment(input: CreateCommentInput!):    Comment!
+  deleteComment(id: ID!):                       Boolean!
+}
+
+type User {
+  id:        ID!
+  email:     String!
+  name:      String
+  createdAt: String!
+  posts:     [Post!]!
+}
+
+type Post {
+  id:        ID!
+  title:     String!
+  content:   String
+  author:    User!
+  comments:  [Comment!]!
+  createdAt: String!
+}
+
+type Comment {
+  id:   ID!
+  text: String!
+  post: Post!
+}
+
+input CreateUserInput {
+  email: String!
+  name:  String
+}
+
+input UpdateUserInput {
+  email: String
+  name:  String
+}
+
+input CreatePostInput {
+  title:    String!
+  content:  String
+  authorId: ID!
+}
+
+input UpdatePostInput {
+  title:   String
+  content: String
+}
+
+input CreateCommentInput {
+  text:   String!
+  postId: ID!
+}
