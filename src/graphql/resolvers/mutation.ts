@@ -23,7 +23,7 @@ function validateOr<T>(schema: z.ZodSchema<T>, data: unknown): T {
   const result = schema.safeParse(data)
   if (!result.success) {
     throw new GraphQLError(
-      result.error.errors.map(e => e.message).join(', '),
+      result.error.issues.map(e => e.message).join(', '),
       { extensions: { code: 'BAD_USER_INPUT' } }
     )
   }

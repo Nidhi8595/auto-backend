@@ -1,10 +1,12 @@
 import { createYoga, createSchema } from 'graphql-yoga'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { queryResolvers }    from '@/graphql/resolvers/query'
+import { NextRequest } from 'next/server'
+
+import { queryResolvers } from '@/graphql/resolvers/query'
 import { mutationResolvers } from '@/graphql/resolvers/mutation'
 
-// Read SDL file at startup — sync is fine here (module load, not request)
+// Read schema
 const typeDefs = readFileSync(
   join(process.cwd(), 'src/graphql/schema/base.graphql'),
   'utf-8'
@@ -12,19 +14,32 @@ const typeDefs = readFileSync(
 
 const schema = createSchema({
   typeDefs,
-  resolvers: { Query: queryResolvers, Mutation: mutationResolvers },
-})
-
-const { handleRequest } = createYoga({
-  schema,
-  graphqlEndpoint: '/api/graphql',
-  fetchAPI: { Response },
-  // GraphiQL only in dev — never expose in production
-  graphiql: process.env.NODE_ENV === 'development',
-  cors: {
-    origin: '*',     // tighten to your domain in production
-    methods: ['GET', 'POST'],
+  resolvers: {
+    Query: queryResolvers,
+    Mutation: mutationResolvers,
   },
 })
 
-export { handleRequest as GET, handleRequest as POST, handleRequest as OPTIONS }
+const yoga = createYoga({
+  schema,
+  graphqlEndpoint: '/api/graphql',
+  fetchAPI: { Response },
+  graphiql: process.env.NODE_ENV === 'development',
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST', 'OPTIONS'],
+  },
+})
+
+// ✅ Next.js compatible handlers
+export async function GET(req: NextRequest) {
+  return yoga.handleRequest(req,{})
+}
+
+export async function POST(req: NextRequest) {
+  return yoga.handleRequest(req,{})
+}
+
+export async function OPTIONS(req: NextRequest) {
+  return yoga.handleRequest(req,{})
+}
