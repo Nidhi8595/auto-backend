@@ -3,6 +3,7 @@ import { spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { auth } from '@/auth'
+// import { mergeSchemas } from 'graphql-yoga'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,11 +12,37 @@ export const dynamic = 'force-dynamic'
 //   const hasGenerator = schema.includes('generator client')
 //   const hasDatasource = schema.includes('datasource db')
 
-//   if (hasGenerator && hasDatasource) {
-//     return schema
+//   let final = schema
+
+//   // ✅ Force add tickets to Event if Ticket exists
+//   if (
+//     schema.includes('model Ticket') &&
+//     schema.includes('model Event') &&
+//     !schema.includes('model Event {\n  tickets Ticket[]')
+//   ) {
+//     final = final.replace(
+//       'model Event {',
+//       `model Event {
+//   tickets Ticket[]`
+//     )
 //   }
 
-//   return `
+//   // ✅ Force add tickets to Attendee if needed
+//   if (
+//     schema.includes('model Ticket') &&
+//     schema.includes('model Attendee') &&
+//     !schema.includes('model Attendee {\n  tickets Ticket[]')
+//   ) {
+//     final = final.replace(
+//       'model Attendee {',
+//       `model Attendee {
+//   tickets Ticket[]`
+//     )
+//   }
+
+//   // Add Prisma header if missing
+//   if (!hasGenerator || !hasDatasource) {
+//     final = `
 // generator client {
 //   provider = "prisma-client-js"
 // }
@@ -25,20 +52,25 @@ export const dynamic = 'force-dynamic'
 //   url      = env("DATABASE_URL")
 // }
 
-// ${schema}
+// ${final}
 // `.trim()
-// }
-function ensurePrismaSchema(schema: string) {
-  const hasGenerator = schema.includes('generator client')
-  const hasDatasource = schema.includes('datasource db')
+//   }
 
+//   return final
+// }
+
+function ensurePrismaSchema(schema: string) {
   let final = schema
 
-  // ✅ Force add tickets to Event if Ticket exists
+  // Remove duplicate generator/datasource if AI adds them
+  final = final.replace(/generator client[\s\S]*?}/g, '')
+  final = final.replace(/datasource db[\s\S]*?}/g, '')
+
+  // Add missing Event tickets relation
   if (
-    schema.includes('model Ticket') &&
-    schema.includes('model Event') &&
-    !schema.includes('model Event {\n  tickets Ticket[]')
+    final.includes('model Ticket') &&
+    final.includes('model Event') &&
+    !final.includes('tickets Ticket[]')
   ) {
     final = final.replace(
       'model Event {',
@@ -47,11 +79,11 @@ function ensurePrismaSchema(schema: string) {
     )
   }
 
-  // ✅ Force add tickets to Attendee if needed
+  // Add missing Attendee tickets relation
   if (
-    schema.includes('model Ticket') &&
-    schema.includes('model Attendee') &&
-    !schema.includes('model Attendee {\n  tickets Ticket[]')
+    final.includes('model Ticket') &&
+    final.includes('model Attendee') &&
+    !final.includes('model Attendee {\n  tickets Ticket[]')
   ) {
     final = final.replace(
       'model Attendee {',
@@ -60,9 +92,21 @@ function ensurePrismaSchema(schema: string) {
     )
   }
 
-  // Add Prisma header if missing
-  if (!hasGenerator || !hasDatasource) {
-    final = `
+  // Fix malformed relation names
+  final = final.replace(
+    /(\w+)([A-Z][a-zA-Z]+)\s+@relation/g,
+    (_, field, model) => {
+      const lower = field.toLowerCase()
+
+      if (model.toLowerCase().startsWith(lower)) {
+        return `${lower} ${model} @relation`
+      }
+
+      return `${field} ${model} @relation`
+    }
+  )
+
+  return `
 generator client {
   provider = "prisma-client-js"
 }
@@ -72,11 +116,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+${getAuthModels()}
+
 ${final}
 `.trim()
-  }
+}
 
-  return final
+function mergeSchemas(
+  existing: string,
+  generated: string
+) {
+  // Remove generator + datasource from generated schema
+  let cleanGenerated = generated
+    .replace(/generator client[\s\S]*?}/g, '')
+    .replace(/datasource db[\s\S]*?}/g, '')
+
+  return `${existing}\n\n${cleanGenerated}`
 }
 
 function fixBrokenRelations(schema: string) {
@@ -96,6 +151,57 @@ function fixBrokenRelations(schema: string) {
   )
 }
 
+function getAuthModels() {
+  return `
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  password      String?
+  emailVerified DateTime?
+  image         String?
+
+  accounts      Account[]
+  sessions      Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+`
+}
 export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session) {
@@ -147,10 +253,17 @@ export async function POST(req: NextRequest) {
 
         // const finalSchema = ensurePrismaSchema(schema)
         let finalSchema = ensurePrismaSchema(schema)
-finalSchema = fixBrokenRelations(finalSchema)
+        finalSchema = fixBrokenRelations(finalSchema)
         send('----- Prisma Schema Preview -----')
         send(finalSchema)
-        fs.writeFileSync(schemaPath, finalSchema, 'utf8')
+
+        const existingSchema = fs.readFileSync(schemaPath, 'utf8')
+
+const mergedSchema = mergeSchemas(
+  existingSchema,
+  finalSchema
+)
+        fs.writeFileSync(schemaPath, mergedSchema, 'utf8')
 
         const saved = fs.readFileSync(schemaPath, 'utf8')
         send('----- Saved File -----')
@@ -169,7 +282,7 @@ finalSchema = fixBrokenRelations(finalSchema)
         // 3. Push DB schema
         await runCommand(
           'npx',
-          ['prisma', 'db', 'push', '--accept-data-loss','--skip-generate'],
+          ['prisma', 'db', 'push', '--accept-data-loss', '--skip-generate'],
           send
         )
 
