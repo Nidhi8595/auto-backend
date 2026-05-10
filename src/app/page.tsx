@@ -6,6 +6,7 @@ import { PromptInput } from '@/components/ui/PromptInput'
 import { SchemaOutput } from '@/components/ui/SchemaOutput'
 import type { GeneratedSchema } from '@/services/ai.service'
 import { SchemaSkeleton } from '@/components/Skeleton'
+import MigrateButton from '@/components/ui/MigrateButton'
 
 // Animation variants — define ONCE, reuse everywhere
 const fadeUp = {
@@ -48,7 +49,6 @@ export default function HomePage() {
   return (
     <div className="mx-auto max-w-4xl px-6 py-16">
       
-      {/* {loading && <SchemaSkeleton />} */}
       {/* Hero section */}
       <motion.div
         variants={stagger} initial="hidden" animate="show"
@@ -101,6 +101,8 @@ export default function HomePage() {
             exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className="mt-12">
+              <MigrateButton schema={result.prismaSchema} />
+
             <SchemaOutput data={result} />
           </motion.div>
           

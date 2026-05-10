@@ -34,7 +34,7 @@ export default function LoginPage() {
         redirect: false,   // don't redirect — we handle it manually
       })
       if (result?.error) { setError('Invalid email or password'); return }
-      router.push('/dashboard')
+      router.push('/')
     } finally { setLoading(false) }
   }
 
@@ -52,7 +52,7 @@ export default function LoginPage() {
 
         <div className="glass space-y-4 rounded-2xl p-6">
 
-          <button onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+          <button onClick={() => signIn('google', { callbackUrl: '/' })}
             className="glass flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 py-2.5 text-sm text-white/80 transition-all hover:border-white/20 hover:text-white">
             <span className="text-base">G</span> Continue with Google
           </button>

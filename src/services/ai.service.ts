@@ -18,23 +18,23 @@ export interface GeneratedSchema {
   models:        string[]
 }
 
-const SYSTEM_PROMPT = `You are a senior backend architect. Given a data model description, return ONLY a valid JSON object.
+// const SYSTEM_PROMPT = `You are a senior backend architect. Given a data model description, return ONLY a valid JSON object.
 
-The JSON must have exactly these keys:
-{
-  "models": ["ModelName"],
-  "graphqlSchema": "full GraphQL SDL as a string",
-  "prismaSchema": "Prisma model definitions as a string",
-  "resolverStubs": "TypeScript resolver stubs as a string",
-  "operations": [{ "name": "operationName", "type": "query or mutation", "description": "what it does" }]
-}
+// The JSON must have exactly these keys:
+// {
+//   "models": ["ModelName"],
+//   "graphqlSchema": "full GraphQL SDL as a string",
+//   "prismaSchema": "Prisma model definitions as a string",
+//   "resolverStubs": "TypeScript resolver stubs as a string",
+//   "operations": [{ "name": "operationName", "type": "query or mutation", "description": "what it does" }]
+// }
 
-Rules:
-- All Prisma IDs: String @id @default(cuid())
-- All GraphQL IDs: ID! type
-- Include createdAt DateTime @default(now()) in every model
-- Resolver stubs must import prisma from '@/services/prisma'
-- Return ONLY the raw JSON — no markdown, no backticks, no explanation outside the JSON`
+// Rules:
+// - All Prisma IDs: String @id @default(cuid())
+// - All GraphQL IDs: ID! type
+// - Include createdAt DateTime @default(now()) in every model
+// - Resolver stubs must import prisma from '@/services/prisma'
+// - Return ONLY the raw JSON — no markdown, no backticks, no explanation outside the JSON`
 
 // export async function generateSchemaFromPrompt(
 //   userPrompt: string
@@ -75,6 +75,36 @@ Rules:
 //     }
 //   }
 // }
+const SYSTEM_PROMPT = `
+You are a senior backend architect.
+
+Return ONLY valid minified JSON.
+Do not use markdown.
+Do not use triple backticks.
+Do not explain anything.
+Do not add text before or after JSON.
+
+Required shape:
+{
+  "models": ["ModelName"],
+  "graphqlSchema": "...",
+  "prismaSchema": "...",
+  "resolverStubs": "...",
+  "operations": [
+    {
+      "name": "string",
+      "type": "query or mutation",
+      "description": "string"
+    }
+  ]
+}
+
+Rules:
+- Prisma ids => String @id @default(cuid())
+- Add createdAt DateTime @default(now())
+- GraphQL ids => ID!
+- Resolver stubs in TypeScript
+`
 export async function generateSchemaFromPrompt(
   userPrompt: string
 ): Promise<GeneratedSchema> {

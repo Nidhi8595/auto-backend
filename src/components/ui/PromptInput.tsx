@@ -7,8 +7,7 @@ const EXAMPLES = [
   "Users, posts, comments and likes for a blog",
   "Products, orders, and customers for an e-commerce store",
   "Teams, projects, tasks and time tracking for a PM tool",
-  "Videos, channels, subscriptions and views like YouTube",
-]
+  "Events, attendees, and tickets for an event management app",]
 
 interface Props {
   onSubmit: (prompt: string) => void
